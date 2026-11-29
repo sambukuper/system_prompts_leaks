@@ -1,0 +1,82 @@
+name: Sync upstream (preserve deletions)
+
+# Syncs this fork with asgeirtj/system_prompts_leaks.
+# Files that upstream deletes are NOT deleted here: after each sync they are
+# restored at their original path and also copied into
+# _deleted_backup/<date>/<original path> inside this repo.
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync from upstream, preserving deleted files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/asgeirtj/system_prompts_leaks.git || git remote set-url upstream https://github.com/asgeirtj/system_prompts_leaks.git
+          git fetch upstream main
+
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already up to date with upstream."
+            exit 0
+          fi
+
+          PRE_SYNC_HEAD="$(git rev-parse HEAD)"
+          BASE="$(git merge-base HEAD upstream/main)"
+
+          # Files upstream deleted since the last common ancestor.
+          # -M makes renames count as renames, not deletions, so a renamed
+          # file is not "restored" at its old path.
+          git diff -M --diff-filter=D --name-only "$BASE" upstream/main > /tmp/deleted.txt
+          echo "Files deleted upstream in this sync:"
+          cat /tmp/deleted.txt || true
+
+          if ! git merge upstream/main --no-edit; then
+            echo "::error::Merge conflict with upstream. Sync aborted, nothing was pushed. Resolve manually."
+            git merge --abort || true
+            exit 1
+          fi
+
+          TODAY="$(date -u +%F)"
+          RESTORED=0
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            # Skip our own sync machinery and previous backups.
+            case "$f" in
+              .github/workflows/sync-upstream.yml|_deleted_backup/*) continue ;;
+            esac
+            if [ ! -e "$f" ] && git cat-file -e "$PRE_SYNC_HEAD:$f" 2>/dev/null; then
+              mkdir -p "$(dirname "$f")"
+              git show "$PRE_SYNC_HEAD:$f" > "$f"
+              mkdir -p "_deleted_backup/$TODAY/$(dirname "$f")"
+              cp "$f" "_deleted_backup/$TODAY/$f"
+              echo "Preserved: $f"
+              RESTORED=1
+            fi
+          done < /tmp/deleted.txt
+
+          if [ "$RESTORED" = "1" ]; then
+            git add -A
+            git commit -m "Preserve files deleted upstream ($TODAY)" -m "Restored at their original paths and backed up under _deleted_backup/$TODAY/."
+          fi
+
+          git push origin main
