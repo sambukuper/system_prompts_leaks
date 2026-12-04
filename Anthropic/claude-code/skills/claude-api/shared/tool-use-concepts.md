@@ -86,7 +86,7 @@ When the SDK raised before the block completed (Python stream, either tool runne
 
 Build that wrapper with the JSON library (not string concatenation) so quotes in the bad input are escaped. With the buffered default the server would have delivered the same broken parameter as a single string value instead; eager mode moves that failure to the client, it does not create it.
 
-**Availability:** Claude API, Claude Platform on AWS, Amazon Bedrock, Vertex AI, and Microsoft Foundry for all models (`shared/platform-availability.md`). Older Amazon Bedrock deployments (Opus 4.5 / 4.6, Sonnet 4.0 / 4.5, Haiku 4.5) have returned 400 on the field - drop it there if they do. Any proxy or gateway in front of the API may likewise reject it; if the user's code points at a custom `base_url`, leave it off unless they confirm the upstream is the real API.
+**Availability:** Claude API, Claude Platform on AWS, Claude Models on Google Cloud (Anthropic managed), Amazon Bedrock, Vertex AI, and Microsoft Foundry for all models (`shared/platform-availability.md`). Older Amazon Bedrock deployments (Opus 4.5 / 4.6, Sonnet 4.0 / 4.5, Haiku 4.5) have returned 400 on the field - drop it there if they do. Any proxy or gateway in front of the API may likewise reject it; if the user's code points at a custom `base_url`, leave it off unless they confirm the upstream is the real API.
 
 ---
 
@@ -310,7 +310,7 @@ tools = [
 ]
 ```
 
-**To change a tool's definition**, under `inline-tools-2026-09-15` (Claude API, Claude Platform on AWS, Claude Models on Google Cloud (Anthropic managed)) send a `tool_addition` whose `tool` is `{"type": "tool_definition", "definition": {...}}`: it replaces the earlier definition of that name from there on, and `tools[]` stays as first sent (`shared/preserved-thinking-migration/causes.md`). During the beta, the computer use and browser use tools can't be defined this way: declare those in `tools` and add them by reference. Without that beta, no block can change a tool under the same name: keep each tool's text frozen for the conversation and roll new text out in a new conversation. Editing the entry in `tools[]` restarts the cache and invalidates earlier thinking blocks: sending them back returns a 400 on every account on Claude Fable 5.2 and Claude Mythos 5.2, and on other models that run the check, depending on the account (`shared/error-codes.md`).
+**To change a tool's definition**, under `inline-tools-2026-09-15` (Claude API, Claude Platform on AWS, Claude Models on Google Cloud (Anthropic managed)) send a `tool_addition` whose `tool` is `{"type": "tool_definition", "definition": {...}}`: it replaces the earlier definition of that name from there on, and `tools[]` stays as first sent (`shared/preserved-thinking-migration/causes.md`). During the beta, the computer use and browser use tools can't be defined this way: declare those in `tools` and add them by reference. Without that beta, no block can change a tool under the same name: keep each tool's text frozen for the conversation and roll new text out in a new conversation. Editing the entry in `tools[]` restarts the cache and invalidates earlier thinking blocks: sending them back returns a 400 on every account on Claude Fable 5.2 and Claude Mythos 5.2, and possibly on other models that run the check (`shared/error-codes.md`).
 
 > Warning: Earlier previews used a different beta header and different block shapes; both are deprecated. Use `inline-tools-2026-09-15` or `mid-conversation-tool-changes-2026-07-01` with `tool_addition` / `tool_removal`.
 
@@ -537,7 +537,7 @@ Two features are available:
 - **JSON outputs** (`output_config.format`): Control Claude's response format
 - **Strict tool use** (`strict: true`): Guarantee valid tool parameter schemas
 
-**Supported models:** Claude Fable 5, Claude Mythos 5, Claude Fable 5.1, Claude Mythos 5.1, Claude Fable 5.2, Claude Mythos 5.2, Claude Opus 5.5, Claude Opus 5, Claude Opus 4.8, Claude Sonnet 5.5, Claude Sonnet 5, Claude Haiku 5.5, and Claude Haiku 4.5. Legacy models (Claude Opus 4.5, Claude Opus 4.1) also support structured outputs. In a CMEK organization, structured outputs (strict tool use and JSON outputs) are not available for Claude Fable or Claude Mythos models: leave out `strict` and `output_config.format` there and validate the output in code.
+**Supported models:** Claude Fable 5, Claude Mythos 5, Claude Fable 5.1, Claude Mythos 5.1, Claude Fable 5.2, Claude Mythos 5.2, Claude Opus 5.5, Claude Opus 5, Claude Opus 4.8, Claude Sonnet 5.5, Claude Sonnet 5, Claude Haiku 5.5, and Claude Haiku 4.5. Earlier models (Claude Opus 4.7, Claude Opus 4.6, Claude Sonnet 4.6, and Claude Opus 4.5) also support structured outputs. In a CMEK organization, structured outputs (strict tool use and JSON outputs) are not available for Claude Fable or Claude Mythos models: leave out `strict` and `output_config.format` there and validate the output in code.
 
 > **Recommended:** Use `client.messages.parse()` which automatically validates responses against your schema. When using `messages.create()` directly, use `output_config: {format: {...}}`. The `output_format` convenience parameter is also accepted by some SDK methods (e.g., `.parse()`), but `output_config.format` is the canonical API-level parameter.
 
